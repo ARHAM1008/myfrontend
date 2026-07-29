@@ -1,19 +1,18 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import Link from "next/link";
-import { Search, Filter, Clock, ArrowRight, Server, BookOpen } from "lucide-react";
+import { BookOpen, Filter, Search } from "lucide-react";
+import ChallengeCard from "@/components/ChallengeCard";
 import { challengeService } from "@/services/challengeService";
-import { getDifficultyColor } from "@/lib/utils";
 import type { Challenge } from "@/types";
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.35 } },
 };
 
-const stagger = { visible: { transition: { staggerChildren: 0.06 } } };
+const stagger = { visible: { transition: { staggerChildren: 0.05 } } };
 
 export default function ChallengesPage() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
@@ -40,108 +39,74 @@ export default function ChallengesPage() {
     }
   };
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
     loadChallenges();
   };
 
-  const filtered = challenges.filter(c =>
-    !search || c.title.toLowerCase().includes(search.toLowerCase()) || c.description.toLowerCase().includes(search.toLowerCase())
+  const filtered = challenges.filter((challenge) =>
+    !search ||
+    challenge.title.toLowerCase().includes(search.toLowerCase()) ||
+    challenge.description.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
-    <motion.div initial="hidden" animate="visible" variants={stagger} className="space-y-6">
-      <motion.div variants={fadeUp}>
-        <h1 className="text-3xl font-bold">Challenge Library</h1>
-        <p className="text-slate-400 mt-1">Pick a system design challenge to practice</p>
-      </motion.div>
+    <motion.div initial="hidden" animate="visible" variants={stagger} className="space-y-6 pb-10">
+      <motion.section variants={fadeUp} className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.045] p-6 shadow-2xl shadow-black/20 backdrop-blur-2xl md:p-8 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <p className="text-xs font-black uppercase tracking-wide text-cyan-300">Challenge Library</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-white md:text-5xl">Choose your next system design drill.</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">Filter by difficulty, scan XP and time, then jump straight into a mock architecture review.</p>
+        </div>
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200">
+          <BookOpen className="h-6 w-6" />
+        </div>
+      </motion.section>
 
-      {/* Search & Filters */}
-      <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4">
-        <form onSubmit={handleSearch} className="flex-1 relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+      <motion.section variants={fadeUp} className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-xl lg:flex-row lg:items-center">
+        <form onSubmit={handleSearch} className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
           <input
-            type="text"
+            type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search challenges..."
-            className="input-field !pl-12"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search challenge titles or descriptions..."
+            className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.055] pl-12 pr-4 text-sm font-medium text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-300/40 focus:bg-white/[0.075]"
           />
         </form>
-        <div className="flex gap-2">
-          {["", "easy", "medium", "hard"].map((d) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.055] text-slate-400">
+            <Filter className="h-4 w-4" />
+          </div>
+          {["", "easy", "medium", "hard"].map((item) => (
             <button
-              key={d}
-              onClick={() => setDifficulty(d)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all border ${
-                difficulty === d
-                  ? "border-blue-500/50 bg-blue-500/20 text-blue-400"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:bg-white/10"
+              key={item || "all"}
+              onClick={() => setDifficulty(item)}
+              className={`h-10 rounded-xl border px-4 text-sm font-bold transition ${
+                difficulty === item
+                  ? "border-cyan-300/40 bg-cyan-300/10 text-cyan-200"
+                  : "border-white/10 bg-white/[0.045] text-slate-400 hover:bg-white/[0.07] hover:text-white"
               }`}
             >
-              {d === "" ? "All" : d.charAt(0).toUpperCase() + d.slice(1)}
+              {item === "" ? "All" : item.charAt(0).toUpperCase() + item.slice(1)}
             </button>
           ))}
         </div>
-      </motion.div>
+      </motion.section>
 
-      {/* Challenge Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="skeleton h-64 rounded-2xl" />
-          ))}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((item) => <div key={item} className="skeleton h-72 rounded-2xl" />)}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass-card-static p-16 text-center">
-          <BookOpen className="w-16 h-16 mx-auto mb-4 text-slate-600" />
-          <h3 className="text-xl font-semibold mb-2">No Challenges Found</h3>
-          <p className="text-slate-400">Try adjusting your search or filters</p>
+        <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.035] p-16 text-center">
+          <BookOpen className="mx-auto mb-4 h-14 w-14 text-slate-600" />
+          <h3 className="text-xl font-black text-white">No challenges found</h3>
+          <p className="mt-2 text-sm text-slate-500">Try adjusting search or filters.</p>
         </div>
       ) : (
-        <motion.div variants={stagger} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((challenge) => (
-            <motion.div key={challenge.id} variants={fadeUp}>
-              <Link href={`/interview/${challenge.id}`} className="block glass-card p-6 group h-full">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 border border-blue-500/20 flex items-center justify-center">
-                    <Server className="w-6 h-6 text-blue-400" />
-                  </div>
-                  <span className={`badge ${getDifficultyColor(challenge.difficulty)}`}>
-                    {challenge.difficulty}
-                  </span>
-                </div>
-
-                <h3 className="text-lg font-semibold mb-2 group-hover:text-blue-400 transition-colors">
-                  {challenge.title}
-                </h3>
-
-                <p className="text-sm text-slate-400 mb-4 line-clamp-3">
-                  {challenge.description}
-                </p>
-
-                <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/5">
-                  <div className="flex items-center gap-1 text-xs text-slate-500">
-                    <Clock className="w-3.5 h-3.5" />
-                    {challenge.estimated_time} min
-                  </div>
-                  <div className="flex items-center gap-1 text-sm text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                    Start <ArrowRight className="w-4 h-4" />
-                  </div>
-                </div>
-
-                {challenge.tags && challenge.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    {challenge.tags.slice(0, 3).map((tag) => (
-                      <span key={tag} className="text-xs px-2 py-0.5 rounded-md bg-white/5 text-slate-500">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </Link>
-            </motion.div>
-          ))}
+        <motion.div variants={stagger} className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((challenge, index) => <ChallengeCard key={challenge.id} challenge={challenge} index={index} />)}
         </motion.div>
       )}
     </motion.div>

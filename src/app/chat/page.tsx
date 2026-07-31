@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from "@/contexts/ToastContext";
 import { fadeUp } from "@/animations/variants";
+import { API_URL } from "@/config";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface Message {
@@ -213,7 +214,7 @@ export default function ChatPage() {
       const history = activeConv?.messages.slice(-10).map((m) => ({ role: m.role, content: m.content })) ?? [];
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"}/ai/chat/stream`,
+        `${API_URL}/ai/chat/stream`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },

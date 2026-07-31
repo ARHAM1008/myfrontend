@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from "@/contexts/ToastContext";
 import { fadeUp } from "@/animations/variants";
+import { API_URL } from "@/config";
 
 interface AgentFile { path: string; content: string; }
 interface AgentMessage { id: string; role: "user" | "assistant"; content: string; isStreaming?: boolean; }
@@ -103,7 +104,7 @@ export default function AgentPage() {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"}/agent/analyze`,
+        `${API_URL}/agent/analyze`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },

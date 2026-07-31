@@ -2,30 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { UserCircle, Mail, Shield, Award, Save, Lock, Loader2, KeyRound } from "lucide-react";
+import { UserCircle, Mail, Shield, Save, Lock, KeyRound, Settings, Bell, Globe, Trash2, Monitor, Sun, Moon } from "lucide-react";
+import { Card, CardHeader, CardContent, Badge, Avatar, Button, Input, Skeleton } from "@/components/ui";
 import { authService } from "@/services/authService";
 import { getLevelIcon } from "@/lib/utils";
+import { useToast } from "@/contexts/ToastContext";
+import { useTheme } from "@/contexts/ThemeContext";
+import { fadeUp, staggerContainer } from "@/animations/variants";
 import type { User } from "@/types";
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-};
-const stagger = { visible: { transition: { staggerChildren: 0.08 } } };
-
 export default function ProfilePage() {
+  const { success, error: showError } = useToast();
+  const { theme, setTheme } = useTheme();
   const [user, setUser] = useState<User | null>(null);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   // Password change
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
 
   useEffect(() => {
@@ -44,14 +41,13 @@ export default function ProfilePage() {
 
   const handleSave = async () => {
     setSaving(true);
-    setSaved(false);
     try {
       const updated = await authService.updateProfile({ name, bio } as Partial<User>);
       setUser(updated);
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      success("Profile updated!", "Your changes have been saved.");
     } catch (e) {
       console.error(e);
+      showError("Update failed", "Could not save profile changes.");
     } finally {
       setSaving(false);
     }
@@ -59,28 +55,25 @@ export default function ProfilePage() {
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPasswordError("");
-    setPasswordSuccess("");
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("Passwords do not match. Please verify.");
+      showError("Passwords don't match", "Please verify your password entries.");
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordError("Password must be at least 6 characters.");
+      showError("Password too short", "Password must be at least 6 characters.");
       return;
     }
 
     setChangingPassword(true);
     try {
       await authService.changePassword(currentPassword, newPassword);
-      setPasswordSuccess("Password updated successfully.");
+      success("Password updated!", "Your password has been changed successfully.");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setTimeout(() => setPasswordSuccess(""), 3000);
     } catch (err: any) {
-      setPasswordError(err.response?.data?.detail || "Failed to change password. Make sure current password is valid.");
+      showError("Password change failed", err.response?.data?.detail || "Make sure current password is valid.");
     } finally {
       setChangingPassword(false);
     }
@@ -88,17 +81,16 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="relative w-10 h-10">
-          <div className="absolute w-full h-full border-4 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
-        </div>
+      <div className="max-w-3xl mx-auto space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-64 rounded-3xl" />
+        <Skeleton className="h-64 rounded-3xl" />
       </div>
     );
   }
 
   return (
-    <motion.div initial="hidden" animate="visible" variants={stagger} className="max-w-3xl mx-auto space-y-6 font-sans pb-16">
-      
+    <motion.div initial="hidden" animate="visible" variants={staggerContainer} className="max-w-3xl mx-auto space-y-6 font-sans pb-16">
       {/* Page Title */}
       <motion.div variants={fadeUp} className="flex justify-between items-center border-b border-white/5 pb-4">
         <div>
@@ -110,152 +102,174 @@ export default function ProfilePage() {
         </div>
       </motion.div>
 
-      {/* Main Profile Info Card */}
-      <motion.div variants={fadeUp} className="glass-card-static p-6 md:p-8 border border-white/5 shadow-xl rounded-3xl">
-        <div className="flex flex-col sm:flex-row items-center gap-6 mb-8 pb-6 border-b border-white/5">
-          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-3xl font-black shadow-lg text-white">
-            {user.name.split(" ").map(n => n[0]).join("").toUpperCase()}
-          </div>
-          <div className="space-y-1.5 text-center sm:text-left">
-            <h2 className="text-xl font-bold text-white">{user.name}</h2>
-            <div className="flex flex-wrap justify-center sm:justify-start items-center gap-3">
-              <span className="flex items-center gap-1 text-xs font-semibold text-slate-400">
-                <Mail className="w-4 h-4 text-slate-500" /> {user.email}
-              </span>
-              <span className="flex items-center gap-1 text-xs font-semibold text-slate-400">
-                <Shield className="w-4 h-4 text-slate-500" /> {user.role}
-              </span>
+      {/* Profile Info Card */}
+      <motion.div variants={fadeUp}>
+        <Card className="p-6 md:p-8">
+          <div className="flex flex-col sm:flex-row items-center gap-6 mb-8 pb-6 border-b border-white/5">
+            <Avatar name={user.name} size="xl" />
+            <div className="space-y-1.5 text-center sm:text-left">
+              <h2 className="text-xl font-bold text-white">{user.name}</h2>
+              <div className="flex flex-wrap justify-center sm:justify-start items-center gap-3">
+                <span className="flex items-center gap-1 text-xs font-semibold text-slate-400">
+                  <Mail className="w-4 h-4 text-slate-500" /> {user.email}
+                </span>
+                <Badge variant="info" size="sm">
+                  <Shield className="w-3 h-3" /> {user.role}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
+                <span className="text-base leading-none">{getLevelIcon(user.skill_level)}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 capitalize">{user.skill_level} Rating</span>
+              </div>
             </div>
-            <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
-              <span className="text-base leading-none">{getLevelIcon(user.skill_level)}</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 capitalize">{user.skill_level} Rating</span>
-            </div>
           </div>
-        </div>
 
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <label htmlFor="profile-name" className="block text-xs font-bold uppercase tracking-wider text-slate-400">Full Name</label>
-            <input
+          <div className="space-y-6">
+            <Input
               id="profile-name"
-              type="text"
+              label="Full Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="input-field"
             />
-          </div>
 
-          <div className="space-y-2">
-            <label htmlFor="profile-bio" className="block text-xs font-bold uppercase tracking-wider text-slate-400">Biography</label>
-            <textarea
-              id="profile-bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              className="input-field resize-y min-h-[100px]"
-              placeholder="Draft a brief overview about your cloud engineering background..."
-              rows={3}
-            />
-          </div>
+            <div className="space-y-2">
+              <label htmlFor="profile-bio" className="block text-xs font-bold uppercase tracking-wider text-slate-400">Biography</label>
+              <textarea
+                id="profile-bio"
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                className="w-full rounded-xl border bg-[#050816]/80 px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition-all duration-200 border-white/10 focus:border-indigo-500/50 focus:shadow-[0_0_0_3px_rgba(99,102,241,0.15)] resize-y min-h-[100px]"
+                placeholder="Draft a brief overview about your cloud engineering background..."
+                rows={3}
+              />
+            </div>
 
-          <div className="flex items-center gap-4 pt-2">
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="btn-gradient text-xs !py-3 rounded-xl font-bold disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin text-white" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              <span>{saving ? "Saving Changes..." : "Save Changes"}</span>
-            </button>
-            {saved && (
-              <motion.span
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="text-xs font-bold text-emerald-400 flex items-center gap-1"
-              >
-                ✓ Profile updated successfully!
-              </motion.span>
-            )}
+            <div className="flex items-center gap-4 pt-2">
+              <Button onClick={handleSave} variant="gradient" size="md" loading={saving} icon={<Save className="w-4 h-4" />}>
+                Save Changes
+              </Button>
+            </div>
           </div>
-        </div>
+        </Card>
       </motion.div>
 
-      {/* Change Password Panel */}
-      <motion.div variants={fadeUp} className="glass-card-static p-6 md:p-8 border border-white/5 shadow-xl rounded-3xl">
-        <div className="border-b border-white/5 pb-4 mb-6">
-          <h3 className="flex items-center gap-2 text-base font-bold text-slate-300">
-            <KeyRound className="w-5 h-5 text-indigo-400" />
-            <span>Update Account Password</span>
-          </h3>
-          <p className="text-xs text-slate-400 mt-1">Configure credentials to secure profile milestones</p>
-        </div>
-
-        {passwordError && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs mb-4">
-            {passwordError}
+      {/* Appearance Settings */}
+      <motion.div variants={fadeUp}>
+        <Card className="p-6 md:p-8">
+          <CardHeader>
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-300">
+              <Settings className="w-5 h-5 text-indigo-400" />
+              <span>Appearance</span>
+            </h3>
+          </CardHeader>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-4 rounded-xl border border-white/10 bg-white/[0.045]">
+              <div>
+                <p className="text-sm font-bold text-white">Theme Preference</p>
+                <p className="text-xs text-slate-500 mt-1">Choose your preferred color scheme</p>
+              </div>
+              <div className="flex gap-2">
+                {[
+                  { value: "light", icon: Sun, label: "Light" },
+                  { value: "dark", icon: Moon, label: "Dark" },
+                  { value: "system", icon: Monitor, label: "System" },
+                ].map(({ value, icon: Icon, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => setTheme(value as any)}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-all ${
+                      theme === value
+                        ? "border-cyan-300/40 bg-cyan-300/10 text-cyan-200"
+                        : "border-white/10 bg-white/[0.045] text-slate-400 hover:text-white"
+                    }`}
+                    aria-label={`${label} theme`}
+                    title={`${label} theme`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        )}
-        {passwordSuccess && (
-          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs mb-4">
-            {passwordSuccess}
-          </div>
-        )}
+        </Card>
+      </motion.div>
 
-        <form onSubmit={handlePasswordChange} className="space-y-5">
-          <div className="space-y-2">
-            <label htmlFor="current-pw" className="block text-xs font-bold uppercase tracking-wider text-slate-400">Current Password</label>
-            <input
+      {/* Change Password */}
+      <motion.div variants={fadeUp}>
+        <Card className="p-6 md:p-8">
+          <CardHeader>
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-300">
+              <KeyRound className="w-5 h-5 text-indigo-400" />
+              <span>Update Account Password</span>
+            </h3>
+          </CardHeader>
+
+          <form onSubmit={handlePasswordChange} className="space-y-5">
+            <Input
               id="current-pw"
               type="password"
+              label="Current Password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="input-field"
               required
             />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="new-pw" className="block text-xs font-bold uppercase tracking-wider text-slate-400">New Password</label>
-            <input
+            <Input
               id="new-pw"
               type="password"
+              label="New Password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="input-field"
               required
               minLength={6}
             />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="confirm-pw" className="block text-xs font-bold uppercase tracking-wider text-slate-400">Confirm New Password</label>
-            <input
+            <Input
               id="confirm-pw"
               type="password"
+              label="Confirm New Password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="input-field"
               required
               minLength={6}
             />
-          </div>
-          
-          <button
-            type="submit"
-            disabled={changingPassword}
-            className="btn-gradient text-xs !py-3 rounded-xl font-bold disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            {changingPassword ? (
-              <Loader2 className="w-4 h-4 animate-spin text-white" />
-            ) : (
-              <Lock className="w-4 h-4" />
-            )}
-            <span>{changingPassword ? "Updating..." : "Update Password"}</span>
-          </button>
-        </form>
+
+            <Button type="submit" variant="gradient" size="md" loading={changingPassword} icon={<Lock className="w-4 h-4" />}>
+              Update Password
+            </Button>
+          </form>
+        </Card>
       </motion.div>
 
+      {/* Danger Zone */}
+      <motion.div variants={fadeUp}>
+        <Card className="p-6 md:p-8 border-red-500/10">
+          <CardHeader>
+            <h3 className="flex items-center gap-2 text-base font-bold text-red-400">
+              <Trash2 className="w-5 h-5" />
+              <span>Danger Zone</span>
+            </h3>
+          </CardHeader>
+          <div className="flex items-center justify-between p-4 rounded-xl border border-red-500/10 bg-red-500/[0.02]">
+            <div>
+              <p className="text-sm font-bold text-white">Reset Gamification Data</p>
+              <p className="text-xs text-slate-500 mt-1">Clear all XP, streaks, badges, and missions from localStorage</p>
+            </div>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                localStorage.removeItem("cm_xp");
+                localStorage.removeItem("cm_streak");
+                localStorage.removeItem("cm_badges");
+                localStorage.removeItem("cm_missions");
+                success("Data reset", "Gamification data has been cleared.");
+                setTimeout(() => window.location.reload(), 1000);
+              }}
+            >
+              Reset Data
+            </Button>
+          </div>
+        </Card>
+      </motion.div>
     </motion.div>
   );
 }

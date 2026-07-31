@@ -3,16 +3,12 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { History as HistoryIcon, Clock, BookOpen, ChevronRight, Award } from "lucide-react";
+import { History as HistoryIcon, Clock, BookOpen, ChevronRight } from "lucide-react";
+import { Card, Badge, Skeleton, EmptyState, Button } from "@/components/ui";
 import { interviewService } from "@/services/interviewService";
 import { getDifficultyColor, getScoreColor, formatScore, formatDate } from "@/lib/utils";
+import { fadeUp, staggerContainer, staggerFast } from "@/animations/variants";
 import type { InterviewDetail } from "@/types";
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-};
-const stagger = { visible: { transition: { staggerChildren: 0.06 } } };
 
 export default function HistoryPage() {
   const [interviews, setInterviews] = useState<InterviewDetail[]>([]);
@@ -26,7 +22,8 @@ export default function HistoryPage() {
   }, []);
 
   return (
-    <motion.div initial="hidden" animate="visible" variants={stagger} className="space-y-6 font-sans">
+    <motion.div initial="hidden" animate="visible" variants={staggerContainer} className="space-y-6 font-sans">
+      {/* Header */}
       <motion.div variants={fadeUp} className="flex justify-between items-center border-b border-white/5 pb-4">
         <div>
           <h1 className="text-3xl font-black">Interview History</h1>
@@ -39,58 +36,60 @@ export default function HistoryPage() {
 
       {loading ? (
         <div className="space-y-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton h-24 rounded-2xl" />
-          ))}
+          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
         </div>
       ) : interviews.length === 0 ? (
-        <motion.div variants={fadeUp} className="glass-card-static p-16 text-center border border-white/5 rounded-3xl">
-          <HistoryIcon className="w-16 h-16 mx-auto mb-4 text-slate-600 animate-pulse" />
-          <h3 className="text-xl font-bold mb-2">No Evaluations Yet</h3>
-          <p className="text-slate-400 text-sm mb-6 max-w-sm mx-auto">Complete your first system design challenge to save architecture history logs.</p>
-          <Link href="/challenges" className="btn-gradient text-sm rounded-xl">
-            Browse Stacks
-          </Link>
-        </motion.div>
+        <EmptyState
+          icon={<HistoryIcon className="w-8 h-8 text-slate-600" />}
+          title="No Evaluations Yet"
+          description="Complete your first system design challenge to save architecture history logs."
+          action={<Button as="a" href="/challenges" variant="gradient" size="md">Browse Challenges</Button>}
+          size="lg"
+        />
       ) : (
-        <motion.div variants={stagger} className="space-y-4">
+        <motion.div variants={staggerFast} className="space-y-4">
           {interviews.map((interview) => (
             <motion.div key={interview.id} variants={fadeUp}>
-              <Link
-                href={`/feedback/${interview.id}`}
-                className="glass-card flex items-center justify-between p-5 hover:border-indigo-500/20 hover:bg-white/[0.04] transition-all group"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500/20 to-cyan-500/20 flex items-center justify-center shrink-0 border border-indigo-500/10">
-                    <BookOpen className="w-5.5 h-5.5 text-indigo-400" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-bold text-sm md:text-base text-white group-hover:text-cyan-400 transition-colors">
-                      {interview.challenge_title}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded border ${getDifficultyColor(interview.challenge_difficulty)}`}>
-                        {interview.challenge_difficulty}
-                      </span>
-                      <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
-                        <Clock className="w-3.5 h-3.5 text-slate-600" />
-                        {interview.completed_at ? formatDate(interview.completed_at) : "In progress"}
-                      </span>
+              <Link href={`/feedback/${interview.id}`}>
+                <Card hover className="p-5 group">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500/20 to-cyan-500/20 flex items-center justify-center shrink-0 border border-indigo-500/10">
+                        <BookOpen className="w-5 h-5 text-indigo-400" />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="font-bold text-sm md:text-base text-white group-hover:text-cyan-400 transition-colors truncate">
+                          {interview.challenge_title}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Badge variant={
+                            interview.challenge_difficulty === "easy" ? "success" :
+                            interview.challenge_difficulty === "medium" ? "warning" :
+                            interview.challenge_difficulty === "hard" ? "danger" : "default"
+                          } size="sm">
+                            {interview.challenge_difficulty}
+                          </Badge>
+                          <span className="text-xs text-slate-500 flex items-center gap-1.5 font-medium">
+                            <Clock className="w-3.5 h-3.5 text-slate-600" />
+                            {interview.completed_at ? formatDate(interview.completed_at) : "In progress"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-4">
-                  {interview.score && (
-                    <div className="text-right">
-                      <p className={`text-xl md:text-2xl font-black ${getScoreColor(interview.score.overall_score)}`}>
-                        {formatScore(interview.score.overall_score)}%
-                      </p>
-                      <p className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">Overall Grade</p>
+                    <div className="flex items-center gap-4 shrink-0">
+                      {interview.score && (
+                        <div className="text-right">
+                          <p className={`text-xl md:text-2xl font-black ${getScoreColor(interview.score.overall_score)}`}>
+                            {formatScore(interview.score.overall_score)}%
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">Overall Grade</p>
+                        </div>
+                      )}
+                      <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-cyan-400 transition-colors" />
                     </div>
-                  )}
-                  <ChevronRight className="w-5 h-5 text-slate-600 group-hover:text-cyan-400 transition-colors" />
-                </div>
+                  </div>
+                </Card>
               </Link>
             </motion.div>
           ))}

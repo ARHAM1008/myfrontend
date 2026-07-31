@@ -1,0 +1,35 @@
+▲ Next.js 16.2.10 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 45s
+  Skipping validation of types
+  Finished TypeScript config validation in 29ms ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/15) ...
+  Generating static pages using 3 workers (3/15) 
+  Generating static pages using 3 workers (7/15) 
+  Generating static pages using 3 workers (11/15) 
+✓ Generating static pages using 3 workers (15/15) in 2.7s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /analytics
+├ ○ /challenges
+├ ○ /compiler
+├ ○ /dashboard
+├ ○ /editor
+├ ƒ /feedback/[id]
+├ ○ /forgot-password
+├ ○ /history
+├ ƒ /interview/[id]
+├ ○ /login
+├ ○ /profile
+└ ○ /register
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

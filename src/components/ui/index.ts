@@ -1,4 +1,5 @@
 export { Button } from "./Button";
+export type { ButtonVariant, ButtonSize } from "./Button";
 export { Card, CardHeader, CardContent, CardFooter } from "./Card";
 export { Input } from "./Input";
 export { Badge } from "./Badge";
@@ -9,3 +10,5 @@ export { EmptyState } from "./EmptyState";
 export { Tooltip } from "./Tooltip";
 export { Dropdown } from "./Dropdown";
 export { Tabs } from "./Tabs";
+export { ProgressRing } from "./ProgressRing";
+export { AnimatedCounter } from "./AnimatedCounter";

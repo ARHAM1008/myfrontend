@@ -9,12 +9,20 @@ import {
   XAxis, YAxis, Tooltip
 } from "recharts";
 import { Card, CardHeader, Badge, Skeleton, EmptyState } from "@/components/ui";
+import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { analyticsService } from "@/services/analyticsService";
 import { getScoreColor } from "@/lib/utils";
 import { fadeUp, staggerContainer } from "@/animations/variants";
 import type { LeaderboardEntry } from "@/types";
 
 export default function AnalyticsPage() {
+  const triggerMilestoneConfetti = async () => {
+    try {
+      const { default: confetti } = await import("canvas-confetti");
+      confetti({ particleCount: 120, spread: 70, origin: { y: 0.6 }, colors: ["#3b82f6","#06b6d4","#8b5cf6","#f59e0b"] });
+    } catch {}
+  };
+
   const [progress, setProgress] = useState<{
     score_trend: { score: number; date: string; index: number }[];
     category_progress: { category: string; score: number }[];
@@ -79,8 +87,8 @@ export default function AnalyticsPage() {
             <div className="space-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">Improvement Rate</span>
               <p className={`text-2xl font-black ${(progress?.improvement_rate ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                {(progress?.improvement_rate ?? 0) >= 0 ? "+" : ""}
-                {progress?.improvement_rate?.toFixed(1) ?? "0"}%
+                  {(progress?.improvement_rate ?? 0) >= 0 ? "+" : ""}
+                  <AnimatedCounter value={Math.abs(Math.round(progress?.improvement_rate ?? 0))} suffix="%" />
               </p>
             </div>
           </div>
@@ -119,17 +127,19 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <motion.div variants={fadeUp}>
           <Card className="p-6 h-full">
-            <h3 className="text-base font-bold text-slate-300 mb-4">Grading Score Progression</h3>
+            <h3 className="text-base font-bold text-slate-300 mb-4">Score Progression</h3>
             {progress?.score_trend && progress.score_trend.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
+              <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration:.6, delay:.2 }}>
+              <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={progress.score_trend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                   <XAxis dataKey="index" tick={{ fill: "#64748b", fontSize: 11 }} />
                   <YAxis domain={[0, 100]} tick={{ fill: "#64748b", fontSize: 11 }} />
                   <Tooltip contentStyle={{ background: "#0a0d1a", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", color: "#fff", fontSize: 11 }} />
-                  <Line type="monotone" dataKey="score" stroke="#6366F1" strokeWidth={3} dot={{ fill: "#6366F1", r: 4 }} />
+                  <Line type="monotone" dataKey="score" stroke="#6366F1" strokeWidth={3} dot={{ fill: "#6366F1", r: 4 }} activeDot={{ r:6, fill:"#06b6d4" }} />
                 </LineChart>
               </ResponsiveContainer>
+              </motion.div>
             ) : (
               <div className="h-[300px] flex items-center justify-center">
                 <EmptyState title="No data yet" description="Logs appear after design reviews." size="sm" />

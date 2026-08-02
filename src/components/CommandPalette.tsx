@@ -2,186 +2,180 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter } from "next/navigation";
-import {
-  Search, LayoutDashboard, BookOpen, Code2, History,
-  BarChart3, UserCircle, Settings, Trophy, SquareTerminal,
-  Home, LogOut, Sun, Moon, Monitor, ArrowRight
-} from "lucide-react";
+import { Search, ArrowRight, Clock, Command, Keyboard, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/contexts/ThemeContext";
+import { useAICommands, type AICommand } from "@/hooks/useAICommands";
 
-interface CommandItem {
-  id: string;
-  label: string;
-  icon: React.ReactNode;
-  category: string;
-  action: () => void;
-  keywords?: string;
+const CATEGORY_ORDER = ["navigate", "action", "theme", "ai"];
+const CATEGORY_LABEL: Record<string, string> = {
+  navigate: "Navigation",
+  action:   "Actions",
+  theme:    "Themes",
+  ai:       "AI",
+};
+
+const RECENT_KEY = "cm_cmd_recent";
+function getRecent(): string[] {
+  if (typeof window === "undefined") return [];
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; }
+}
+function saveRecent(id: string) {
+  if (typeof window === "undefined") return;
+  const prev = getRecent().filter(r => r !== id);
+  localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...prev].slice(0, 6)));
 }
 
-interface CommandPaletteProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+interface Props { isOpen: boolean; onClose: () => void; }
 
-export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
-  const router = useRouter();
-  const { setTheme } = useTheme();
-  const [query, setQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+export function CommandPalette({ isOpen, onClose }: Props) {
+  const [query,     setQuery]     = useState("");
+  const [selected,  setSelected]  = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef  = useRef<HTMLDivElement>(null);
 
-  const commands: CommandItem[] = [
-    { id: "home", label: "Go to Home", icon: <Home className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/"); onClose(); } },
-    { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/dashboard"); onClose(); } },
-    { id: "challenges", label: "Challenges", icon: <BookOpen className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/challenges"); onClose(); } },
-    { id: "editor", label: "Code Playground", icon: <Code2 className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/editor"); onClose(); } },
-    { id: "compiler", label: "Compiler", icon: <SquareTerminal className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/compiler"); onClose(); } },
-    { id: "history", label: "History", icon: <History className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/history"); onClose(); } },
-    { id: "analytics", label: "Analytics", icon: <BarChart3 className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/analytics"); onClose(); } },
-    { id: "leaderboard", label: "Leaderboard", icon: <Trophy className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/analytics#leaderboard"); onClose(); } },
-    { id: "profile", label: "Profile", icon: <UserCircle className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/profile"); onClose(); } },
-    { id: "settings", label: "Settings", icon: <Settings className="w-4 h-4" />, category: "Navigation", action: () => { router.push("/profile#settings"); onClose(); } },
-    { id: "theme-dark", label: "Dark Theme", icon: <Moon className="w-4 h-4" />, category: "Settings", action: () => { setTheme("dark"); onClose(); } },
-    { id: "theme-light", label: "Light Theme", icon: <Sun className="w-4 h-4" />, category: "Settings", action: () => { setTheme("light"); onClose(); } },
-    { id: "theme-system", label: "System Theme", icon: <Monitor className="w-4 h-4" />, category: "Settings", action: () => { setTheme("system"); onClose(); } },
-  ];
+  const { commands, search } = useAICommands(onClose);
 
-  const filtered = commands.filter((cmd) => {
-    const q = query.toLowerCase();
-    return (
-      cmd.label.toLowerCase().includes(q) ||
-      cmd.category.toLowerCase().includes(q) ||
-      cmd.keywords?.toLowerCase().includes(q)
-    );
-  });
+  // results
+  const results: AICommand[] = query.trim()
+    ? search(query)
+    : (() => {
+        const recent  = recentIds.map(id => commands.find(c => c.id === id)).filter(Boolean) as AICommand[];
+        const others  = commands.filter(c => !recentIds.includes(c.id));
+        return [...recent, ...others];
+      })();
 
-  const grouped = filtered.reduce((acc, cmd) => {
-    if (!acc[cmd.category]) acc[cmd.category] = [];
-    acc[cmd.category].push(cmd);
+  const grouped = CATEGORY_ORDER.reduce<Record<string, AICommand[]>>((acc, cat) => {
+    const items = results.filter(c => c.category === cat);
+    if (items.length) acc[cat] = items;
     return acc;
-  }, {} as Record<string, CommandItem[]>);
+  }, {});
 
-  const flatFiltered = filtered;
+  const flat = CATEGORY_ORDER.flatMap(cat => grouped[cat] ?? []);
 
+  // lifecycle
   useEffect(() => {
     if (isOpen) {
       setQuery("");
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 100);
+      setSelected(0);
+      setRecentIds(getRecent());
+      setTimeout(() => inputRef.current?.focus(), 80);
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+  useEffect(() => { setSelected(0); }, [query]);
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, flatFiltered.length - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        flatFiltered[selectedIndex]?.action();
-      } else if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [flatFiltered, selectedIndex, onClose]
-  );
-
+  // scroll selected item into view
   useEffect(() => {
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-      return () => document.removeEventListener("keydown", handleKeyDown);
-    }
-  }, [isOpen, handleKeyDown]);
+    const el = listRef.current?.querySelector(`[data-idx="${selected}"]`) as HTMLElement | null;
+    el?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
+  const run = useCallback((cmd: AICommand) => {
+    saveRecent(cmd.id);
+    cmd.run();
+    onClose();
+  }, [onClose]);
+
+  // keyboard
+  const handleKey = useCallback((e: KeyboardEvent) => {
+    if (e.key === "ArrowDown")  { e.preventDefault(); setSelected(p => Math.min(p + 1, flat.length - 1)); }
+    if (e.key === "ArrowUp")    { e.preventDefault(); setSelected(p => Math.max(p - 1, 0)); }
+    if (e.key === "Enter")      { e.preventDefault(); flat[selected] && run(flat[selected]); }
+    if (e.key === "Escape")     { onClose(); }
+  }, [flat, selected, run, onClose]);
 
   useEffect(() => {
-    if (listRef.current) {
-      const selected = listRef.current.children[selectedIndex] as HTMLElement;
-      selected?.scrollIntoView({ block: "nearest" });
-    }
-  }, [selectedIndex]);
+    if (!isOpen) return;
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [isOpen, handleKey]);
 
-  let runningIndex = -1;
+  let globalIdx = -1;
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[95] flex items-start justify-center p-4 pt-[15vh]">
+        <div className="fixed inset-0 z-[200] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Command palette">
+          {/* Backdrop */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={onClose}
           />
 
+          {/* Panel */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="relative w-full max-w-xl rounded-2xl border border-white/10 bg-[#0a0d1a]/95 backdrop-blur-2xl shadow-2xl overflow-hidden"
+            initial={{ opacity: 0, scale: 0.96, y: -16 }}
+            animate={{ opacity: 1, scale: 1,    y: 0 }}
+            exit={{    opacity: 0, scale: 0.96, y: -16 }}
+            transition={{ type: "spring", stiffness: 320, damping: 28 }}
+            className="relative w-full max-w-[580px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#08091c]/97 shadow-2xl backdrop-blur-3xl"
           >
-            {/* Search Input */}
-            <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-              <Search className="w-5 h-5 text-slate-500" />
+            {/* Search row */}
+            <div className="flex items-center gap-3 border-b border-white/[0.07] px-4 py-3.5">
+              <Search className="h-4.5 w-4.5 shrink-0 text-slate-500" aria-hidden />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search commands, pages, settings..."
-                className="flex-1 bg-transparent border-none outline-none text-white text-sm placeholder:text-slate-500"
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search commands, pages, themes…"
+                className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-500 outline-none"
+                aria-label="Command search"
+                autoComplete="off"
+                spellCheck={false}
               />
-              <kbd className="rounded-md border border-white/10 bg-white/[0.055] px-2 py-0.5 text-[10px] font-bold text-slate-400">
-                ESC
-              </kbd>
+              {query && (
+                <button onClick={() => setQuery("")} className="text-slate-600 hover:text-slate-300 transition-colors" aria-label="Clear search">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <kbd className="rounded-md border border-white/10 bg-white/[0.055] px-2 py-0.5 text-[10px] font-bold text-slate-500">ESC</kbd>
             </div>
 
             {/* Results */}
-            <div ref={listRef} className="max-h-[400px] overflow-y-auto p-2">
-              {flatFiltered.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 text-sm">
-                  No results found for "{query}"
-                </div>
+            <div ref={listRef} className="max-h-[400px] overflow-y-auto scrollbar-hide py-2">
+              {flat.length === 0 ? (
+                <p className="py-10 text-center text-sm text-slate-600">No results for "{query}"</p>
               ) : (
-                Object.entries(grouped).map(([category, items]) => (
-                  <div key={category} className="mb-2">
-                    <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      {category}
+                Object.entries(grouped).map(([cat, items]) => (
+                  <div key={cat} className="mb-1">
+                    <p className="px-4 pb-1 pt-2 text-[9px] font-black uppercase tracking-widest text-slate-600">
+                      {!query && cat === "navigate" && recentIds.some(id => items.find(c => c.id === id))
+                        ? "Recent & Navigation" : CATEGORY_LABEL[cat] ?? cat}
                     </p>
-                    {items.map((cmd) => {
-                      runningIndex++;
-                      const idx = runningIndex;
+                    {items.map(cmd => {
+                      globalIdx++;
+                      const idx = globalIdx;
+                      const active = selected === idx;
                       return (
                         <button
                           key={cmd.id}
-                          onClick={cmd.action}
-                          onMouseEnter={() => setSelectedIndex(idx)}
+                          data-idx={idx}
+                          onClick={() => run(cmd)}
+                          onMouseEnter={() => setSelected(idx)}
                           className={cn(
-                            "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
-                            selectedIndex === idx
-                              ? "bg-gradient-to-r from-indigo-500/15 to-cyan-500/15 text-white"
-                              : "text-slate-300 hover:bg-white/[0.04]"
+                            "flex w-full items-center gap-3 rounded-xl mx-2 px-3 py-2.5 text-sm transition-all",
+                            "w-[calc(100%-16px)]",
+                            active
+                              ? "bg-gradient-to-r from-indigo-500/18 to-cyan-500/12 text-white"
+                              : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
                           )}
+                          aria-selected={active}
                         >
-                          <span className={cn(
-                            "shrink-0",
-                            selectedIndex === idx ? "text-cyan-400" : "text-slate-500"
-                          )}>
-                            {cmd.icon}
-                          </span>
-                          <span className="flex-1 text-left">{cmd.label}</span>
-                          {selectedIndex === idx && <ArrowRight className="w-3.5 h-3.5 text-cyan-400" />}
+                          <span className="text-base leading-none w-5 text-center shrink-0" aria-hidden>{cmd.icon}</span>
+                          <div className="min-w-0 flex-1 text-left">
+                            <span className={cn("block text-sm font-semibold leading-tight",
+                              active ? "text-white" : "text-slate-300")}>{cmd.label}</span>
+                            {cmd.description && (
+                              <span className="block text-[10px] text-slate-500 truncate">{cmd.description}</span>
+                            )}
+                          </div>
+                          {active && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-cyan-400" aria-hidden />}
+                          {!query && recentIds.includes(cmd.id) && !active && (
+                            <Clock className="h-3 w-3 shrink-0 text-slate-700" aria-hidden />
+                          )}
                         </button>
                       );
                     })}
@@ -191,18 +185,18 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between border-t border-white/10 px-4 py-2.5 text-[10px] text-slate-500">
+            <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-2 text-[10px] text-slate-600">
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1">
-                  <kbd className="rounded border border-white/10 bg-white/[0.055] px-1.5 py-0.5 font-bold">↑↓</kbd>
-                  Navigate
-                </span>
-                <span className="flex items-center gap-1">
-                  <kbd className="rounded border border-white/10 bg-white/[0.055] px-1.5 py-0.5 font-bold">↵</kbd>
-                  Select
-                </span>
+                {[["↑↓","Navigate"],["↵","Select"],["Esc","Close"]].map(([key, label]) => (
+                  <span key={key} className="flex items-center gap-1">
+                    <kbd className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0.5 font-bold text-slate-500">{key}</kbd>
+                    {label}
+                  </span>
+                ))}
               </div>
-              <span>CodeMentor</span>
+              <span className="flex items-center gap-1 text-slate-700">
+                <Command className="h-2.5 w-2.5" /> K
+              </span>
             </div>
           </motion.div>
         </div>

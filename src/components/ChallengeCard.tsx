@@ -1,96 +1,149 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Clock, Server, Sparkles } from "lucide-react";
+import { ArrowRight, Bookmark, BookmarkCheck, Clock, Flame, Star, TrendingUp, Zap } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { getDifficultyColor } from "@/lib/utils";
 import type { Challenge } from "@/types";
 
-type ChallengeCardProps = {
-  challenge: Challenge;
-  index?: number;
+const DIFFICULTY_STYLES: Record<string, string> = {
+  easy:   "bg-emerald-500/15 text-emerald-300 border-emerald-500/25",
+  medium: "bg-amber-500/15 text-amber-300 border-amber-500/25",
+  hard:   "bg-red-500/15 text-red-300 border-red-500/25",
+};
+const DIFFICULTY_RIBBON: Record<string, string> = {
+  easy:   "bg-emerald-500",
+  medium: "bg-amber-500",
+  hard:   "bg-red-500",
 };
 
-const progressByDifficulty: Record<string, string> = {
-  easy: "w-2/5",
-  medium: "w-3/5",
-  hard: "w-4/5",
+const CATEGORY_ICON: Record<string, string> = {
+  database: "🗄️", api: "⚡", microservices: "🔀", realtime: "📡",
+  storage: "💾", messaging: "📨", search: "🔍", authentication: "🔐",
 };
 
-const xpByDifficulty: Record<string, number> = {
-  easy: 150,
-  medium: 250,
-  hard: 400,
-};
+export default function ChallengeCard({ challenge, index = 0 }: { challenge: Challenge; index?: number }) {
+  const ref   = useRef<HTMLDivElement>(null);
+  const [tiltStyle, setTilt] = useState<React.CSSProperties>({});
+  const [shine, setShine]    = useState<React.CSSProperties>({});
+  const [bookmarked, setBookmarked] = useState(false);
+  const diff = (challenge.difficulty ?? "medium").toLowerCase();
 
-export default function ChallengeCard({ challenge, index = 0 }: ChallengeCardProps) {
-  const difficulty = challenge.difficulty.toLowerCase();
-  const progressClass = progressByDifficulty[difficulty] ?? "w-1/2";
-  const xpReward = xpByDifficulty[difficulty] ?? 200;
+  const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    const r  = el.getBoundingClientRect();
+    const x  = (e.clientX - r.left) / r.width  - 0.5;
+    const y  = (e.clientY - r.top)  / r.height - 0.5;
+    setTilt({ transform: `perspective(600px) rotateY(${x*10}deg) rotateX(${-y*10}deg) scale(1.015)`, transition: "transform 0.08s linear" });
+    setShine({ background: `radial-gradient(circle at ${e.clientX-r.left}px ${e.clientY-r.top}px, rgba(255,255,255,.09) 0%, transparent 55%)` });
+  };
+  const onLeave = () => {
+    setTilt({ transform: "perspective(600px) rotateY(0) rotateX(0) scale(1)", transition: "transform .35s ease" });
+    setShine({});
+  };
+
+  const icon = CATEGORY_ICON[challenge.category?.toLowerCase()] ?? "🏗️";
+  const xpReward = diff === "easy" ? 100 : diff === "medium" ? 200 : 350;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
+      ref={ref}
+      initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.04 }}
-      whileHover={{ y: -6, scale: 1.015 }}
-      className="h-full"
+      transition={{ duration: .35, delay: index * 0.06, ease:[.25,.1,.25,1] }}
+      style={tiltStyle}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      className="group relative flex flex-col rounded-2xl border border-white/[0.07] bg-white/[0.03] overflow-hidden"
     >
-      <Link
-        href={`/interview/${challenge.id}`}
-        className="group relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.055] p-6 shadow-2xl shadow-black/20 backdrop-blur-2xl transition-all duration-300 hover:border-cyan-300/35 hover:shadow-cyan-500/10"
-      >
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-300/70 to-transparent opacity-70" />
-        <div className="absolute right-4 top-4 h-24 w-24 rounded-full bg-cyan-400/10 blur-3xl transition-opacity duration-300 group-hover:opacity-80" />
+      {/* Difficulty ribbon */}
+      <div className={cn("absolute right-0 top-0 h-full w-1 rounded-l", DIFFICULTY_RIBBON[diff] ?? "bg-slate-500")} />
 
-        <div className="relative flex items-start justify-between gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-400/20 bg-gradient-to-br from-cyan-400/15 to-indigo-500/15">
-            <Server className="h-6 w-6 text-cyan-300" />
+      {/* Shine overlay */}
+      <div className="pointer-events-none absolute inset-0 rounded-2xl z-10" style={shine} />
+
+      {/* Trending badge */}
+      {index < 2 && (
+        <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/25 px-2 py-0.5 text-[9px] font-black text-amber-300 z-20">
+          <TrendingUp className="h-2.5 w-2.5" /> Trending
+        </div>
+      )}
+
+      <div className="flex flex-col gap-4 p-5 flex-1">
+        {/* Header row */}
+        <div className="flex items-start justify-between gap-3">
+          <motion.div
+            whileHover={{ scale:1.12, rotate:5 }}
+            transition={{ type:"spring", stiffness:400, damping:15 }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-2xl"
+          >
+            {icon}
+          </motion.div>
+          <div className="flex items-center gap-2">
+            {/* XP badge with pop animation */}
+            <motion.div
+              whileHover={{ scale:1.1 }}
+              className="flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-500/20 px-2 py-0.5 text-[10px] font-black text-indigo-300"
+            >
+              <Zap className="h-2.5 w-2.5" />
+              +{xpReward}
+            </motion.div>
+            {/* Bookmark */}
+            <button
+              onClick={() => setBookmarked(v => !v)}
+              aria-label={bookmarked ? "Remove bookmark" : "Bookmark challenge"}
+              className="text-slate-600 hover:text-amber-400 transition-colors"
+            >
+              {bookmarked
+                ? <BookmarkCheck className="h-4 w-4 text-amber-400" />
+                : <Bookmark className="h-4 w-4" />}
+            </button>
           </div>
-          <span className={`badge ${getDifficultyColor(challenge.difficulty)}`}>
-            {challenge.difficulty}
-          </span>
         </div>
 
-        <div className="relative mt-5 min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-lg font-black leading-tight text-white transition-colors group-hover:text-cyan-200">
+        {/* Title + description */}
+        <div className="flex-1">
+          <h3 className="mb-1.5 text-sm font-black text-white leading-snug group-hover:text-cyan-200 transition-colors line-clamp-2">
             {challenge.title}
           </h3>
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-400">
-            {challenge.description}
-          </p>
+          <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">{challenge.description}</p>
         </div>
 
-        <div className="relative mt-5 space-y-4">
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div className={`h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-400 ${progressClass}`} />
-          </div>
-
+        {/* Tags */}
+        {challenge.tags?.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {(challenge.tags ?? []).slice(0, 4).map((tag) => (
-              <span key={tag} className="rounded-lg border border-white/10 bg-white/[0.055] px-2 py-1 text-[11px] font-semibold text-slate-400">
+            {challenge.tags.slice(0,3).map(tag => (
+              <span key={tag} className="rounded-md border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 text-[9px] font-semibold text-slate-500">
                 {tag}
               </span>
             ))}
           </div>
+        )}
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-4">
-            <div className="flex items-center gap-3 text-xs font-bold text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                {xpReward} XP
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-amber-300" />
-                {challenge.estimated_time}m
-              </span>
-            </div>
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.055] text-cyan-300 transition-all duration-300 group-hover:border-cyan-300/40 group-hover:bg-cyan-300/10">
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        {/* Meta row */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className={cn("rounded-md border px-2 py-0.5 text-[9px] font-black capitalize", DIFFICULTY_STYLES[diff] ?? "bg-slate-500/15 text-slate-300 border-slate-500/25")}>
+              {challenge.difficulty}
             </span>
+            {challenge.estimated_time && (
+              <span className="flex items-center gap-1 text-[10px] text-slate-600">
+                <Clock className="h-3 w-3" /> {challenge.estimated_time}m
+              </span>
+            )}
           </div>
+
+          <Link href={`/interview/${challenge.id}`}
+            data-cursor="Start"
+            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500/80 to-cyan-500/80 px-3 py-1.5 text-[11px] font-black text-white opacity-0 group-hover:opacity-100 transition-all hover:from-indigo-500 hover:to-cyan-500 shadow-lg shadow-cyan-500/20"
+          >
+            Start <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
-      </Link>
+      </div>
     </motion.div>
   );
 }

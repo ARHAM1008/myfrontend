@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion, useInView } from "framer-motion";
+import { motion } from "framer-motion";
 import {
-  ArrowRight, Award, BarChart3, BookOpen, Brain, Calendar,
-  Clock, Code2, Cpu, Flame, Lightbulb, Rocket, Sparkles,
+  ArrowRight, Award, BarChart3, BookOpen, Brain,
+  Clock, Code2, Flame, Lightbulb, Rocket, Sparkles,
   SquareTerminal, Star, Target, Trophy, Zap, TrendingUp,
   MessageSquare, Activity, ChevronRight, GitBranch,
 } from "lucide-react";
@@ -14,35 +14,13 @@ import {
   AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
 import ChallengeCard from "@/components/ChallengeCard";
-import { Badge, EmptyState, Skeleton } from "@/components/ui";
+import { Badge, EmptyState, Skeleton, AnimatedCounter, ProgressRing } from "@/components/ui";
 import { analyticsService } from "@/services/analyticsService";
 import { challengeService } from "@/services/challengeService";
 import { useGamification, getRandomQuote } from "@/context/GamificationContext";
 import { fadeUp, staggerContainer, slideRight, scaleIn } from "@/animations/variants";
 import type { Challenge, DashboardData } from "@/types";
 import { cn } from "@/lib/utils";
-
-// ─── Animated Counter ───────────────────────────────────────────────────────
-function AnimatedCounter({ value, duration = 1200 }: { value: number; duration?: number }) {
-  const [current, setCurrent] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true });
-
-  useEffect(() => {
-    if (!inView) return;
-    const steps = 40;
-    const increment = value / steps;
-    let count = 0;
-    const timer = setInterval(() => {
-      count += increment;
-      if (count >= value) { setCurrent(value); clearInterval(timer); }
-      else setCurrent(Math.floor(count));
-    }, duration / steps);
-    return () => clearInterval(timer);
-  }, [inView, value, duration]);
-
-  return <span ref={ref}>{current.toLocaleString()}</span>;
-}
 
 // ─── Streak Calendar ────────────────────────────────────────────────────────
 function StreakCalendar({ streak }: { streak: number }) {
@@ -256,8 +234,7 @@ export default function DashboardPage() {
                 <p className={cn("mt-2 text-3xl font-black", color)}>
                   <AnimatedCounter value={typeof value === "number" ? value : 0} />
                   <span className="text-lg">{suffix}</span>
-                </p>
-                <p className="mt-1 text-xs text-slate-500">{detail}</p>
+                </p>                <p className="mt-1 text-xs text-slate-500">{detail}</p>
               </div>
               <div className={cn("rounded-xl p-2.5", `bg-gradient-to-br ${gradient}`)}>
                 <Icon className={cn("h-5 w-5", color)} />
@@ -510,12 +487,7 @@ export default function DashboardPage() {
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
                   <p className={cn("text-xl font-black", color)}>
-                    {rankStr ?? (
-                      <>
-                        <AnimatedCounter value={value} />
-                        {suffix}
-                      </>
-                    )}
+                    {rankStr ?? <AnimatedCounter value={value} suffix={suffix} />}
                   </p>
                 </div>
               </div>

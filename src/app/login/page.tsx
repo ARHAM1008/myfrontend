@@ -1,351 +1,270 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Mail,
-  Lock,
-  Code2,
-  ArrowRight,
-  Globe,
-  AlertCircle,
-  CheckCircle2,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Code2, Globe, Lock, Mail, Sparkles } from "lucide-react";
 import { GithubIcon } from "@/components/GithubIcon";
-import { Input, Button } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { authService } from "@/services/authService";
-import { fadeUp, slideUp } from "@/animations/variants";
 import { useToast } from "@/contexts/ToastContext";
+import { slideUp, staggerItem, staggerContainer } from "@/animations/variants";
 
-const loginSchema = z.object({
-  email: z
-    .string()
-    .min(1, "Email is required")
-    .email("Please enter a valid email address"),
-  password: z
-    .string()
-    .min(1, "Password is required")
-    .min(6, "Password must be at least 6 characters"),
+const schema = z.object({
+  email:      z.string().min(1,"Email is required").email("Invalid email address"),
+  password:   z.string().min(1,"Password is required").min(6,"At least 6 characters"),
   rememberMe: z.boolean().default(false),
 });
+type Form = z.infer<typeof schema>;
 
-type LoginFormData = z.infer<typeof loginSchema>;
+// ─── Floating coding icons on the left panel ─────────────────
+const FLOAT_ICONS = [
+  { label: "{ }", x: "12%",  y: "18%", delay: 0    },
+  { label: "</>", x: "78%",  y: "22%", delay: 0.4  },
+  { label: "()=>",x: "22%",  y: "68%", delay: 0.8  },
+  { label: "SQL", x: "70%",  y: "70%", delay: 1.2  },
+  { label: "API", x: "48%",  y: "12%", delay: 0.6  },
+  { label: "git", x: "55%",  y: "80%", delay: 1.0  },
+];
+
+function FloatingIcon({ label, x, y, delay }: { label:string; x:string; y:string; delay:number }) {
+  return (
+    <motion.div
+      className="absolute rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-xs font-bold text-slate-400 backdrop-blur-sm"
+      style={{ left: x, top: y }}
+      animate={{ y: [0, -10, 0] }}
+      transition={{ duration: 3.5 + delay, repeat: Infinity, ease: "easeInOut", delay }}
+    >
+      {label}
+    </motion.div>
+  );
+}
+
+// ─── Neural network SVG ───────────────────────────────────────
+function NeuralNet() {
+  const nodes = [
+    {cx:80,  cy:120}, {cx:80,  cy:200}, {cx:80,  cy:280},
+    {cx:200, cy:100}, {cx:200, cy:180}, {cx:200, cy:260}, {cx:200, cy:340},
+    {cx:320, cy:140}, {cx:320, cy:220}, {cx:320, cy:300},
+  ];
+  const edges = [[0,3],[0,4],[1,3],[1,4],[1,5],[2,4],[2,5],[2,6],[3,7],[3,8],[4,7],[4,8],[4,9],[5,8],[5,9],[6,9]];
+  return (
+    <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 400 440" fill="none">
+      {edges.map(([a,b],i) => (
+        <motion.line key={i} x1={nodes[a].cx} y1={nodes[a].cy} x2={nodes[b].cx} y2={nodes[b].cy}
+          stroke="url(#nn)" strokeWidth="1"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: 1, opacity: [.1,.4,.1] }}
+          transition={{ duration: 2.5, delay: i*0.15, repeat: Infinity, ease: "easeInOut" }}
+        />
+      ))}
+      {nodes.map((n,i) => (
+        <motion.circle key={i} cx={n.cx} cy={n.cy} r="4" fill="#3b82f6"
+          animate={{ r: [3,5,3], opacity: [.4,1,.4] }}
+          transition={{ duration: 2, delay: i*0.2, repeat: Infinity, ease: "easeInOut" }}
+        />
+      ))}
+      <defs>
+        <linearGradient id="nn" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#3b82f6" />
+          <stop offset="100%" stopColor="#06b6d4" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const { success, error: showError } = useToast();
-  const [apiError, setApiError] = useState("");
+  const [apiError, setApiError]       = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-    mode: "onChange",
-    defaultValues: {
-      email: "",
-      password: "",
-      rememberMe: false,
-    },
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<Form>({
+    resolver: zodResolver(schema), mode: "onChange",
+    defaultValues: { email: "", password: "", rememberMe: false },
   });
 
-  const emailValue = watch("email");
-  const passwordValue = watch("password");
+  const emailValue    = watch("email") ?? "";
+  const passwordValue = watch("password") ?? "";
 
-  const passwordStrength = useMemo(() => {
-    const pwd = passwordValue || "";
-    if (pwd.length === 0) return 0;
-    let strength = 0;
-    if (pwd.length >= 6) strength += 25;
-    if (pwd.length >= 10) strength += 25;
-    if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) strength += 25;
-    if (/[0-9]/.test(pwd) || /[^A-Za-z0-9]/.test(pwd)) strength += 25;
-    return strength;
+  const pwdStrength = useMemo(() => {
+    const p = passwordValue;
+    if (!p) return 0;
+    let s = 0;
+    if (p.length >= 6)  s += 25;
+    if (p.length >= 10) s += 25;
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s += 25;
+    if (/[0-9]/.test(p) || /[^A-Za-z0-9]/.test(p)) s += 25;
+    return s;
   }, [passwordValue]);
 
-  const onSubmit = async (data: LoginFormData) => {
+  const pwdColor = pwdStrength <= 25 ? "#ef4444" : pwdStrength <= 50 ? "#f59e0b" : pwdStrength <= 75 ? "#3b82f6" : "#10b981";
+  const pwdLabel = pwdStrength <= 25 ? "Weak" : pwdStrength <= 50 ? "Fair" : pwdStrength <= 75 ? "Good" : "Strong";
+
+  const onSubmit = async (data: Form) => {
     setApiError("");
     try {
       await authService.login(data.email, data.password);
       setShowSuccess(true);
-      success("Welcome back!", "You have been logged in successfully.");
-      setTimeout(() => router.push("/dashboard"), 800);
+      success("Welcome back!", "Redirecting to your dashboard…");
+      try {
+        const { default: confetti } = await import("canvas-confetti");
+        confetti({ particleCount: 90, spread: 60, origin: { y: 0.7 }, colors: ["#3b82f6","#06b6d4","#8b5cf6"] });
+      } catch {}
+      setTimeout(() => router.push("/dashboard"), 900);
     } catch (err: any) {
-      const msg =
-        err.response?.data?.detail ||
-        "Invalid email or password. Please try again.";
+      const msg = err.response?.data?.detail ?? "Invalid email or password.";
       setApiError(msg);
       showError("Login failed", msg);
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-[#050816] text-white overflow-hidden relative font-sans">
-      {/* Background effects */}
-      <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-indigo-500/5 rounded-full blur-[100px]" />
-      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-cyan-500/5 rounded-full blur-[100px]" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-purple-500/3 rounded-full blur-[120px]" />
+    <div className="relative min-h-screen flex overflow-hidden bg-[#050816] text-white font-sans">
+      {/* Background layers */}
+      <div className="aurora-bg" aria-hidden />
+      <div className="animated-grid" aria-hidden />
+      <div className="noise-overlay"  aria-hidden />
 
-      {/* Left Panel: Animation Showcase */}
-      <div className="hidden lg:flex flex-1 items-center justify-center relative overflow-hidden border-r border-white/5 bg-[#070b1e]/50">
-        <div className="absolute inset-0 bg-grid-pattern opacity-10" />
-
-        <div className="absolute inset-0 flex items-center justify-center">
-          <motion.div
-            animate={{ rotate: 360, scale: [1, 1.05, 1] }}
-            transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
-            className="w-[450px] h-[450px] rounded-full border border-dashed border-indigo-500/20 flex items-center justify-center"
-          >
-            <motion.div
-              animate={{ rotate: -360 }}
-              transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-              className="w-[300px] h-[300px] rounded-full border border-double border-cyan-500/10 flex items-center justify-center relative"
-            >
-              <div className="absolute -top-3 left-1/2 w-6 h-6 rounded-lg bg-indigo-500 flex items-center justify-center text-xs font-bold text-white shadow-lg shadow-indigo-500/50">
-                DB
-              </div>
-              <div className="absolute -bottom-3 left-1/2 w-6 h-6 rounded-lg bg-cyan-500 flex items-center justify-center text-xs font-bold text-white shadow-lg shadow-cyan-500/50">
-                API
-              </div>
-              <div className="absolute top-1/2 -left-3 w-6 h-6 rounded-lg bg-purple-500 flex items-center justify-center text-xs font-bold text-white shadow-lg shadow-purple-500/50">
-                MQ
-              </div>
-            </motion.div>
-          </motion.div>
-        </div>
+      {/* ── Left panel ─────────────────────────────────────────── */}
+      <div className="hidden lg:flex flex-1 relative overflow-hidden border-r border-white/[0.06] items-center justify-center">
+        <NeuralNet />
+        {FLOAT_ICONS.map(fi => <FloatingIcon key={fi.label} {...fi} />)}
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8 }}
-          className="relative z-10 text-center px-12 space-y-6"
+          initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: .8 }}
+          className="relative z-10 text-center px-12 space-y-6 max-w-lg"
         >
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center mx-auto mb-6 shadow-2xl shadow-indigo-500/20">
-            <Code2 className="w-10 h-10 text-white" />
-          </div>
-          <h2 className="text-4xl font-extrabold tracking-tight">
-            Design, Scale,{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
-              Master
-            </span>
+          <motion.div
+            animate={{ y: [0,-8,0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-500 to-cyan-400 shadow-2xl shadow-indigo-500/30"
+          >
+            <Code2 className="h-10 w-10 text-white" />
+          </motion.div>
+
+          <h2 className="text-4xl font-black tracking-tight">
+            Design.{" "}Scale.{" "}
+            <span className="gradient-text-cyber">Master.</span>
           </h2>
-          <p className="text-slate-400 text-base max-w-md mx-auto leading-relaxed">
-            Welcome to the premier system design simulator. Evaluate databases,
-            scale architecture, and chat with AI mentors in real-time.
+          <p className="text-slate-400 text-base leading-relaxed max-w-sm mx-auto">
+            The premier AI system design simulator — real-time feedback, Groq-powered mentoring, and gamified progress.
           </p>
-          <div className="flex justify-center gap-4 text-xs font-bold text-slate-500 uppercase tracking-widest pt-4">
-            <span>Level Milestones</span>
-            <span>•</span>
-            <span>Streak Bonuses</span>
-            <span>•</span>
-            <span>XP Ranks</span>
+          <div className="flex justify-center gap-4 text-[11px] font-bold text-slate-600 uppercase tracking-widest">
+            <span>XP Ranks</span><span>·</span><span>Streaks</span><span>·</span><span>AI Chat</span>
           </div>
         </motion.div>
       </div>
 
-      {/* Right Panel: Glassmorphic Auth Form */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12 relative z-10">
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          variants={slideUp}
-          className="w-full max-w-[440px]"
-        >
-          <div className="glass-card-static p-7 sm:p-9 border border-white/5 rounded-3xl shadow-2xl">
-            {/* Header logo for mobile view */}
-            <div className="lg:hidden flex items-center gap-2 mb-8 justify-center">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center">
-                <Code2 className="w-4 h-4 text-white" />
-              </div>
-              <span className="text-lg font-bold tracking-wider">
-                CODE<span className="text-cyan-400">MENTOR</span>
-              </span>
-            </div>
+      {/* ── Right panel ────────────────────────────────────────── */}
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 relative z-10">
+        <motion.div variants={slideUp} initial="hidden" animate="visible" className="w-full max-w-[440px]">
 
-            <div className="space-y-2 mb-7">
-              <h1 className="text-3xl font-black text-white">Sign In</h1>
-              <p className="text-sm text-slate-400">
-                Access your futuristic coding sandbox
-              </p>
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center gap-2 mb-8 justify-center">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400">
+              <Code2 className="h-4 w-4 text-white" />
+            </div>
+            <span className="text-lg font-black tracking-wider">CODE<span className="text-cyan-400">MENTOR</span></span>
+          </div>
+
+          <div className="glass-static rounded-3xl p-7 sm:p-9 border border-white/[0.07] shadow-2xl">
+            <div className="mb-7 space-y-1.5">
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="h-4 w-4 text-cyan-400" />
+                <span className="text-xs font-bold uppercase tracking-widest text-cyan-400">AI Platform</span>
+              </div>
+              <h1 className="text-3xl font-black text-white">Welcome back</h1>
+              <p className="text-sm text-slate-400">Sign in to your coding workspace</p>
             </div>
 
             <AnimatePresence mode="wait">
               {showSuccess ? (
-                <motion.div
-                  key="success"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="flex flex-col items-center justify-center py-12 gap-4"
-                >
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: "spring", stiffness: 200, damping: 15 }}
-                    className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center"
-                  >
-                    <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+                <motion.div key="ok" initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }}
+                  className="flex flex-col items-center py-12 gap-4">
+                  <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
+                    transition={{ type:"spring", stiffness:200, damping:14 }}
+                    className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20">
+                    <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                   </motion.div>
-                  <p className="text-lg font-bold text-white">
-                    Login Successful!
-                  </p>
-                  <p className="text-sm text-slate-400">
-                    Redirecting to dashboard...
-                  </p>
+                  <p className="text-lg font-black text-white">Login successful!</p>
+                  <p className="text-sm text-slate-400">Redirecting to dashboard…</p>
                 </motion.div>
               ) : (
-                <motion.div
-                  key="form"
-                  initial={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
+                <motion.div key="form" initial={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   {apiError && (
                     <motion.div
-                      variants={fadeUp}
-                      initial="hidden"
-                      animate="visible"
-                      className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-start gap-2.5 mb-5"
+                      initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+                      className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/10 p-3.5 text-xs text-red-400"
                     >
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                       <span>{apiError}</span>
                     </motion.div>
                   )}
 
-                  <form
-                    onSubmit={handleSubmit(onSubmit)}
-                    className="space-y-5"
-                  >
-                    <Input
-                      id="email"
-                      type="email"
-                      label="Email Address"
-                      placeholder="you@example.com"
-                      icon={<Mail className="w-5 h-5" />}
-                      error={errors.email?.message}
-                      success={!errors.email && emailValue && emailValue.length > 0}
-                      {...register("email")}
-                    />
+                  <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+                    <Input id="email" type="email" label="Email address" placeholder="you@example.com"
+                      icon={<Mail className="w-4 h-4" />} error={errors.email?.message}
+                      success={!errors.email && emailValue.length > 0}
+                      {...register("email")} />
 
                     <div>
-                      <Input
-                        id="password"
-                        type="password"
-                        label="Password"
-                        placeholder="Enter your password"
-                        icon={<Lock className="w-5 h-5" />}
-                        error={errors.password?.message}
-                        {...register("password")}
-                      />
-
-                      {/* Password strength bar */}
-                      {passwordValue && passwordValue.length > 0 && (
+                      <Input id="password" type="password" label="Password" placeholder="Your password"
+                        icon={<Lock className="w-4 h-4" />} error={errors.password?.message}
+                        {...register("password")} />
+                      {passwordValue.length > 0 && (
                         <div className="mt-2 flex items-center gap-2">
-                          <div className="flex-1 h-1.5 rounded-full bg-white/5 overflow-hidden">
-                            <motion.div
-                              className="h-full rounded-full"
-                              style={{
-                                backgroundColor:
-                                  passwordStrength <= 25
-                                    ? "#EF4444"
-                                    : passwordStrength <= 50
-                                    ? "#F59E0B"
-                                    : passwordStrength <= 75
-                                    ? "#3B82F6"
-                                    : "#10B981",
-                              }}
-                              initial={{ width: 0 }}
-                              animate={{ width: `${passwordStrength}%` }}
-                              transition={{ duration: 0.3 }}
-                            />
+                          <div className="flex-1 h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                            <motion.div className="h-full rounded-full" style={{ backgroundColor: pwdColor }}
+                              initial={{ width: 0 }} animate={{ width: `${pwdStrength}%` }} transition={{ duration: .3 }} />
                           </div>
-                          <span className="text-[10px] font-semibold text-slate-500 w-12 text-right">
-                            {passwordStrength <= 25
-                              ? "Weak"
-                              : passwordStrength <= 50
-                              ? "Fair"
-                              : passwordStrength <= 75
-                              ? "Good"
-                              : "Strong"}
-                          </span>
+                          <span className="text-[10px] font-semibold w-10 text-right" style={{ color: pwdColor }}>{pwdLabel}</span>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between text-xs sm:text-sm text-slate-400 pt-1">
-                      <label className="flex items-center gap-2.5 cursor-pointer select-none group">
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 rounded border-white/10 bg-black/40 accent-cyan-500 text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer transition-all"
-                          {...register("rememberMe")}
-                        />
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <label className="flex items-center gap-2 cursor-pointer group select-none">
+                        <input type="checkbox" className="accent-cyan-500 cursor-pointer" {...register("rememberMe")} />
                         <span className="group-hover:text-slate-300 transition-colors">Remember me</span>
                       </label>
-                      <Link
-                        href="/forgot-password"
-                        className="text-cyan-400 hover:text-cyan-300 font-semibold transition-colors hover:underline"
-                      >
+                      <Link href="/forgot-password" className="text-cyan-400 hover:text-cyan-300 font-semibold transition-colors hover:underline">
                         Forgot password?
                       </Link>
                     </div>
 
-                    <Button
-                      type="submit"
-                      variant="gradient"
-                      size="lg"
-                      fullWidth
-                      loading={isSubmitting}
-                      disabled={isSubmitting}
-                      iconRight={
-                        !isSubmitting ? (
-                          <ArrowRight className="w-4 h-4" />
-                        ) : undefined
-                      }
+                    <Button type="submit" variant="gradient" size="lg" fullWidth magnetic
+                      loading={isSubmitting} iconRight={!isSubmitting ? <ArrowRight className="w-4 h-4" /> : undefined}
+                      data-cursor="Sign In"
                     >
-                      {isSubmitting ? "Signing in..." : "Enter Dashboard"}
+                      {isSubmitting ? "Signing in…" : "Enter Dashboard"}
                     </Button>
                   </form>
 
-                  {/* Social Logins */}
-                  <div className="mt-7 pt-6 border-t border-white/5 space-y-4">
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-[#0F172A]/80 backdrop-blur-sm px-3 py-1 text-slate-500 font-bold tracking-widest rounded-full">
-                        Or Continue With
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 mt-5">
-                      <button
-                        type="button"
-                        className="flex items-center justify-center gap-2.5 h-12 px-4 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/10 transition-all text-sm font-semibold text-slate-300 hover:text-white group"
-                      >
-                        <Globe className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" />
-                        <span>Google</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="flex items-center justify-center gap-2.5 h-12 px-4 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/10 transition-all text-sm font-semibold text-slate-300 hover:text-white group"
-                      >
-                        <GithubIcon className="w-4 h-4 text-white group-hover:scale-110 transition-transform" />
-                        <span>GitHub</span>
-                      </button>
+                  {/* Social logins */}
+                  <div className="mt-7 pt-6 border-t border-white/[0.06] space-y-4">
+                    <p className="text-center text-[11px] font-bold uppercase tracking-widest text-slate-600">Or continue with</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {[
+                        { label:"Google", icon:<Globe className="w-4 h-4 text-red-400" /> },
+                        { label:"GitHub", icon:<GithubIcon className="w-4 h-4 text-white" /> },
+                      ].map(btn => (
+                        <button key={btn.label} type="button" data-cursor={btn.label}
+                          className="flex h-11 items-center justify-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] text-sm font-semibold text-slate-300 transition-all hover:bg-white/[0.09] hover:border-white/[0.14] hover:text-white">
+                          {btn.icon}<span>{btn.label}</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
 
                   <p className="mt-7 text-center text-sm text-slate-400">
-                    New to Code Mentor?{" "}
-                    <Link
-                      href="/register"
-                      className="text-cyan-400 hover:text-cyan-300 font-bold transition-colors"
-                    >
-                      Create Account
-                    </Link>
+                    New to CodeMentor?{" "}
+                    <Link href="/register" className="font-bold text-cyan-400 hover:text-cyan-300 transition-colors">Create account</Link>
                   </p>
                 </motion.div>
               )}
